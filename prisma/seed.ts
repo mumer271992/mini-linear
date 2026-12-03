@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { seedRoles } from "./seeds/roles";
+import { seedAssistantReader } from "./seeds/assistant-reader";
 
 // engineType = "client" (see schema.prisma) has no built-in query engine, so
 // the client needs the same driver adapter as the app's src/server/db -- a
@@ -11,6 +12,7 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   await seedRoles(prisma);
+  await seedAssistantReader(prisma);
 }
 
 main()

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { cn } from "./utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cn, requireEnv } from "./utils";
 
 describe("cn", () => {
   it("joins plain string class names", () => {
@@ -16,5 +16,26 @@ describe("cn", () => {
 
   it("flattens arrays", () => {
     expect(cn(["a", "b"], "c")).toBe("a b c");
+  });
+});
+
+describe("requireEnv", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("returns the value when the variable is set", () => {
+    vi.stubEnv("TEST_REQUIRE_ENV", "some-value");
+    expect(requireEnv("TEST_REQUIRE_ENV")).toBe("some-value");
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+  ])("throws, naming the variable, when it's %s", (_, value) => {
+    vi.stubEnv("TEST_REQUIRE_ENV", value);
+    expect(() => requireEnv("TEST_REQUIRE_ENV")).toThrow(
+      "TEST_REQUIRE_ENV environment variable is not set",
+    );
   });
 });

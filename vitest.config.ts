@@ -16,6 +16,13 @@ export default defineConfig({
       // only needs to exist, never actually authenticate.
       RESEND_API_KEY: "test-only-resend-api-key-not-used-anywhere-real",
       RESEND_FROM_EMAIL: "Mini Linear <test@example.com>",
+      // src/lib/llm.ts reads these at module-load time. Not real -- the
+      // Gemini client is mocked in llm.test.ts.
+      LLM_API_KEY: "test-only-llm-api-key-not-used-anywhere-real",
+      LLM_MODEL: "test-only-llm-model",
+      // src/server/db/assistant.ts reads this at module-load time. Never
+      // connected to -- the Prisma client is mocked in assistant.test.ts.
+      ASSISTANT_DATABASE_URL: "postgresql://assistant_reader:test@localhost:5432/test",
     },
   },
 });

@@ -13,3 +13,11 @@ afterEach(cleanup);
 // falls through to a file that unconditionally throws. Stubbing it to a
 // no-op mirrors what Next's server bundle actually does with it.
 vi.mock("server-only", () => ({}));
+
+// jsdom doesn't implement layout, so scrollIntoView doesn't exist there.
+// A no-op lets components that auto-scroll (the assistant chat) render.
+// Guarded because some test files opt into the node environment, which has
+// no DOM at all.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = vi.fn();
+}

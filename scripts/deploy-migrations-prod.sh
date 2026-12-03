@@ -13,7 +13,7 @@ cd "$ROOT_DIR"
 ENV_FILE=".env.production"
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "$ENV_FILE not found -- copy .env.production.example to $ENV_FILE and fill in real production values." >&2
+  echo "$ENV_FILE not found -- copy .env.example to $ENV_FILE and fill in real production values." >&2
   exit 1
 fi
 

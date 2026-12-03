@@ -2,18 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { InviteEmail } from "@/emails/invite-email";
 import { VerifyEmail } from "@/emails/verify-email";
-
-// Narrows to `string` at the type level (not just a runtime check) -- a
-// plain `if (!x) throw` on a module-scope `const` doesn't carry through into
-// functions declared later in the file, since TS can't narrow across a
-// closure boundary, so sendInviteEmail below would still see `string | undefined`.
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} environment variable is not set`);
-  }
-  return value;
-}
+import { requireEnv } from "@/lib/utils";
 
 const apiKey = requireEnv("RESEND_API_KEY");
 // Full "from" header, e.g. "Mini Linear <invites@mail.yourdomain.com>" --

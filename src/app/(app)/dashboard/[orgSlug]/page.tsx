@@ -3,7 +3,6 @@ import { verifySession, setSessionOrganization } from "@/server/db/session";
 import { findOrganizationBySlug, requireMembership } from "@/server/db/organization";
 import { TaskStatusStats } from "@/components/task-status-stats";
 import { MyTasksList } from "@/components/my-tasks-list";
-import { TeamDirectory } from "@/components/team-directory";
 
 export default async function OrganizationDashboardPage({
   params,

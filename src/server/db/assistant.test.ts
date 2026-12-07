@@ -38,14 +38,30 @@ describe("runReadOnlyQuery", () => {
     );
   });
 
-  it("makes the transaction read-only first, then sets a statement timeout", async () => {
+  it("makes the transaction read-only first, then sets a statement timeout and the org", async () => {
     await runReadOnlyQuery(ORG_SQL, context);
 
     expect(tx.$executeRawUnsafe.mock.calls.map(([sql]) => sql)).toEqual([
       "SET TRANSACTION READ ONLY",
       "SET LOCAL statement_timeout = '5s'",
+      "SELECT set_config('app.org_id', $1, true)",
     ]);
     expect(tx.$executeRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.$queryRawUnsafe.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("binds the caller's org id as a transaction-local setting before the query runs", async () => {
+    await runReadOnlyQuery(ORG_SQL, context);
+
+    const setOrgCall = tx.$executeRawUnsafe.mock.calls.findIndex(([sql]) =>
+      String(sql).includes("app.org_id"),
+    );
+    expect(tx.$executeRawUnsafe.mock.calls[setOrgCall]).toEqual([
+      "SELECT set_config('app.org_id', $1, true)",
+      "org-1",
+    ]);
+    expect(tx.$executeRawUnsafe.mock.invocationCallOrder[setOrgCall]).toBeLessThan(
       tx.$queryRawUnsafe.mock.invocationCallOrder[0],
     );
   });
@@ -54,7 +70,7 @@ describe("runReadOnlyQuery", () => {
     await runReadOnlyQuery(ORG_SQL, context);
 
     expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(
-      `SELECT * FROM (${ORG_SQL}) AS result LIMIT 50`,
+      `SELECT * FROM (\n${ORG_SQL}\n) AS result LIMIT 50`,
       "org-1",
     );
   });
@@ -62,7 +78,15 @@ describe("runReadOnlyQuery", () => {
   it("strips a trailing semicolon so the wrapper stays valid", async () => {
     await runReadOnlyQuery(`${ORG_SQL};  `, context);
 
-    expect(tx.$queryRawUnsafe.mock.calls[0][0]).toBe(`SELECT * FROM (${ORG_SQL}) AS result LIMIT 50`);
+    expect(tx.$queryRawUnsafe.mock.calls[0][0]).toBe(`SELECT * FROM (\n${ORG_SQL}\n) AS result LIMIT 50`);
+  });
+
+  it("keeps the wrapper intact when the query ends with a -- comment", async () => {
+    await runReadOnlyQuery(`${ORG_SQL} -- open projects`, context);
+
+    expect(tx.$queryRawUnsafe.mock.calls[0][0]).toBe(
+      `SELECT * FROM (\n${ORG_SQL} -- open projects\n) AS result LIMIT 50`,
+    );
   });
 
   it("binds only the org id when the query doesn't use $2", async () => {

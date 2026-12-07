@@ -84,7 +84,8 @@ export async function runReadOnlyQuery(
   // A trailing semicolon would break the wrapper below.
   const query = sql.trim().replace(/;+\s*$/, "");
   // Not proof the query is scoped correctly -- just that it can't be scoped
-  // at all without $1. Org isolation isn't enforced by the database yet.
+  // at all without $1. Org isolation isn't enforced by the database yet: the
+  // app.org_id setting below is for row-level security policies to come.
   if (!/\$1(?!\d)/.test(query)) {
     throw new Error(
       "Generated query isn't scoped to the organization ($1 missing)",
@@ -102,14 +103,23 @@ export async function runReadOnlyQuery(
 
   // As a subquery, the generated SQL can't contain a second statement or a
   // data-modifying WITH (Postgres only allows those at the top level), and
-  // the row cap holds even if the model forgot its LIMIT.
-  const wrapped = `SELECT * FROM (${query}) AS result LIMIT ${LLM_MAX_ROWS}`;
+  // the row cap holds even if the model forgot its LIMIT. The query sits on
+  // its own lines so a trailing -- comment can't swallow the closing paren.
+  const wrapped = `SELECT * FROM (\n${query}\n) AS result LIMIT ${LLM_MAX_ROWS}`;
   return assistantPrisma.$transaction(
     async (tx) => {
       // Must be the first statement in the transaction.
       await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
       await tx.$executeRawUnsafe(
         `SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`,
+      );
+      // The caller's org, for row-level security policies to read with
+      // current_setting('app.org_id', true). Bound, never spliced in, and
+      // transaction-local (true) so it can't leak to the next query on a
+      // pooled connection.
+      await tx.$executeRawUnsafe(
+        "SELECT set_config('app.org_id', $1, true)",
+        context.organizationId,
       );
       const rows = await tx.$queryRawUnsafe<QueryRow[]>(wrapped, ...params);
       return rows.map(toPlainRow);

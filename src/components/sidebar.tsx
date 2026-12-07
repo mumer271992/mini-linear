@@ -40,12 +40,15 @@ export async function Sidebar({ orgSlug }: SidebarProps) {
         >
           Projects
         </Link>
-        <Link
-          href={`/dashboard/${orgSlug}/agentic-assistant`}
-          className="rounded-md px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900"
-        >
-          Agent
-        </Link>
+        {/* Assistant page 404s without assistant:use -- don't link to it. */}
+        {hasPermission(membership, "assistant:use") && (
+          <Link
+            href={`/dashboard/${orgSlug}/agentic-assistant`}
+            className="rounded-md px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900"
+          >
+            Agent
+          </Link>
+        )}
         {/* Members page 404s without member:read -- don't link to it. */}
         {hasPermission(membership, "member:read") && (
           <Link

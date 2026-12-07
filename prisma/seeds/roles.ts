@@ -22,6 +22,7 @@ const roles = [
       "member:remove",
       "invite:read",
       "invite:revoke",
+      "assistant:use",
     ],
   },
   {
@@ -36,6 +37,7 @@ const roles = [
       "task:read",
       "task:update",
       "task:delete",
+      "assistant:use",
     ],
   },
 ];

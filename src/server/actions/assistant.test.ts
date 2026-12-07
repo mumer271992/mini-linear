@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { verifySession } from "@/server/db/session";
-import { requireMembership } from "@/server/db/organization";
+import { requireMembership, requirePermission } from "@/server/db/organization";
 import { generateAnswer, generateSQL } from "@/lib/llm";
 import { runReadOnlyQuery } from "@/server/db/assistant";
 import { MAX_QUESTION_LENGTH } from "@/lib/assistant";
 import { askAssistant } from "./assistant";
 
 vi.mock("@/server/db/session", () => ({ verifySession: vi.fn() }));
-vi.mock("@/server/db/organization", () => ({ requireMembership: vi.fn() }));
+vi.mock("@/server/db/organization", () => ({
+  requireMembership: vi.fn(),
+  requirePermission: vi.fn(),
+}));
 vi.mock("@/lib/llm", () => ({ generateSQL: vi.fn(), generateAnswer: vi.fn() }));
 vi.mock("@/server/db/assistant", () => ({ runReadOnlyQuery: vi.fn() }));
 
 const mockedVerifySession = vi.mocked(verifySession);
 const mockedRequireMembership = vi.mocked(requireMembership);
+const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGenerateSQL = vi.mocked(generateSQL);
 const mockedGenerateAnswer = vi.mocked(generateAnswer);
 const mockedRunReadOnlyQuery = vi.mocked(runReadOnlyQuery);
@@ -27,6 +31,7 @@ describe("askAssistant", () => {
       lastOrganizationId: null,
     });
     mockedRequireMembership.mockResolvedValue({ organizationId: "org-1", userId: "user-1" } as never);
+    mockedRequirePermission.mockReset();
     mockedGenerateSQL.mockReset();
     mockedGenerateSQL.mockResolvedValue({ sql: "SELECT name FROM projects LIMIT 50" });
     mockedRunReadOnlyQuery.mockReset().mockResolvedValue(ROWS);
@@ -49,6 +54,26 @@ describe("askAssistant", () => {
 
     await expect(askAssistant("acme", "What's overdue?")).rejects.toThrow("not a member");
     expect(mockedGenerateSQL).not.toHaveBeenCalled();
+  });
+
+  it("requires the assistant:use permission", async () => {
+    await askAssistant("acme", "What's overdue?");
+    expect(mockedRequirePermission).toHaveBeenCalledWith(
+      { organizationId: "org-1", userId: "user-1" },
+      "assistant:use",
+    );
+  });
+
+  it("doesn't call the LLM when the role lacks assistant:use", async () => {
+    mockedRequirePermission.mockImplementationOnce(() => {
+      throw new Error("You do not have permission to perform this action.");
+    });
+
+    await expect(askAssistant("acme", "What's overdue?")).rejects.toThrow(
+      "You do not have permission to perform this action.",
+    );
+    expect(mockedGenerateSQL).not.toHaveBeenCalled();
+    expect(mockedRunReadOnlyQuery).not.toHaveBeenCalled();
   });
 
   it("generates SQL from the trimmed question and logs it", async () => {
@@ -101,6 +126,17 @@ describe("askAssistant", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it("doesn't log the question or SQL in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      await askAssistant("acme", "What's overdue?");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(console.log).not.toHaveBeenCalled();
+  });
+
   it("doesn't log the query results", async () => {
     await askAssistant("acme", "What's overdue?");
 
@@ -128,6 +164,16 @@ describe("askAssistant", () => {
     await expect(askAssistant("acme", "   ")).resolves.toEqual({ error: "Please enter a question." });
     expect(mockedGenerateSQL).not.toHaveBeenCalled();
   });
+
+  it.each([123, null, undefined, { text: "What's overdue?" }])(
+    "rejects a non-string question (%s) without calling the LLM",
+    async (question) => {
+      await expect(askAssistant("acme", question)).resolves.toEqual({
+        error: "Please enter a question.",
+      });
+      expect(mockedGenerateSQL).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects a question over the length limit without calling the LLM", async () => {
     const result = await askAssistant("acme", "a".repeat(MAX_QUESTION_LENGTH + 1));

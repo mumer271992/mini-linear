@@ -37,7 +37,20 @@ export const ASSISTANT_READER_GRANTS: Record<string, string[]> = {
   memberships: ["user_id", "organization_id", "created_at"],
 };
 
+// scripts/seed-prod.sh checks the same minimum before its confirm prompt.
 const MIN_PASSWORD_LENGTH = 16;
+
+// Exported so prisma/seed.ts can check it before any seed writes -- otherwise
+// a missing password fails the run after the roles are already upserted.
+export function requireAssistantReaderPassword(): string {
+  const password = process.env.ASSISTANT_DB_PASSWORD;
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(
+      `ASSISTANT_DB_PASSWORD must be set and at least ${MIN_PASSWORD_LENGTH} characters`,
+    );
+  }
+  return password;
+}
 
 // Identifiers can't be bind parameters, so table/column names are
 // interpolated -- safe only because they're the constants above, never input.
@@ -49,12 +62,7 @@ const quoteIdent = (name: string) => `"${name.replaceAll('"', '""')}"`;
 // any migration that recreates a granted table -- dropping a table drops its
 // grants.
 export async function seedAssistantReader(prisma: PrismaClient) {
-  const password = process.env.ASSISTANT_DB_PASSWORD;
-  if (!password || password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(
-      `ASSISTANT_DB_PASSWORD must be set and at least ${MIN_PASSWORD_LENGTH} characters`,
-    );
-  }
+  const password = requireAssistantReaderPassword();
 
   const role = quoteIdent(ASSISTANT_READER_ROLE);
 

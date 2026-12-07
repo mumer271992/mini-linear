@@ -1,7 +1,7 @@
 "use server";
 
 import { verifySession } from "@/server/db/session";
-import { requireMembership } from "@/server/db/organization";
+import { requireMembership, requirePermission } from "@/server/db/organization";
 import { MAX_QUESTION_LENGTH } from "@/lib/assistant";
 import { generateAnswer, generateSQL } from "@/lib/llm";
 import { runReadOnlyQuery, type QueryRow } from "@/server/db/assistant";
@@ -13,14 +13,16 @@ interface AskAssistantResult {
 
 export async function askAssistant(
   organizationSlug: string,
-  question: string,
+  question: unknown,
 ): Promise<AskAssistantResult> {
   const session = await verifySession();
   const membership = await requireMembership(session.userId, organizationSlug);
-  // TODO: requirePermission(membership, "assistant:use") once that permission
-  // exists in prisma/seeds/roles.ts.
+  // Checked before any LLM call, so roles without it can't spend tokens.
+  requirePermission(membership, "assistant:use");
 
-  const trimmed = question?.trim();
+  // Server Actions accept any serializable value from the client, whatever the
+  // type says -- a non-string must return an error, not throw on .trim().
+  const trimmed = typeof question === "string" ? question.trim() : "";
   if (!trimmed) {
     return { error: "Please enter a question." };
   }
@@ -49,8 +51,11 @@ export async function askAssistant(
   }
 
   // Logged so generated SQL can be checked while the prompt is being tuned.
-  // Rows are deliberately not logged -- they're org data.
-  console.log(`[assistant] ${organizationSlug}: ${trimmed}\n${generated.sql}`);
+  // Never in production: questions can hold sensitive text and Vercel keeps
+  // logs. Rows are never logged -- they're org data.
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[assistant] ${organizationSlug}: ${trimmed}\n${generated.sql}`);
+  }
 
   // A bad query (permission denied, timeout, missing $1) throws -- the cause
   // stays in the server log, as with generateSQL.

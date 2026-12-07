@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../../src/generated/prisma/client";
-import { seedAssistantReader } from "./assistant-reader";
+import { requireAssistantReaderPassword, seedAssistantReader } from "./assistant-reader";
 
 const PASSWORD = "a-strong-test-password-123";
 
@@ -139,5 +139,25 @@ describe("seedAssistantReader", () => {
     await seedAssistantReader(prisma);
 
     expect(unsafe.length).toBeGreaterThan(0);
+  });
+});
+
+describe("requireAssistantReaderPassword", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("returns the password when it's long enough", () => {
+    vi.stubEnv("ASSISTANT_DB_PASSWORD", PASSWORD);
+    expect(requireAssistantReaderPassword()).toBe(PASSWORD);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["one short of the minimum", "a".repeat(15)],
+  ])("throws when the password is %s", (_, value) => {
+    vi.stubEnv("ASSISTANT_DB_PASSWORD", value);
+    expect(() => requireAssistantReaderPassword()).toThrow("ASSISTANT_DB_PASSWORD");
   });
 });

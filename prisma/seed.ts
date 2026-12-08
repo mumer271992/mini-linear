@@ -1,6 +1,10 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { seedRoles } from "./seeds/roles";
+import {
+  requireAssistantReaderPassword,
+  seedAssistantReader,
+} from "./seeds/assistant-reader";
 
 // engineType = "client" (see schema.prisma) has no built-in query engine, so
 // the client needs the same driver adapter as the app's src/server/db -- a
@@ -10,7 +14,11 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  // Fail before anything is written, so a run either fully seeds or changes
+  // nothing -- never roles updated and the assistant role left behind.
+  requireAssistantReaderPassword();
   await seedRoles(prisma);
+  await seedAssistantReader(prisma);
 }
 
 main()

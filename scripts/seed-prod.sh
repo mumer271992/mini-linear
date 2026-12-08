@@ -11,7 +11,7 @@ cd "$ROOT_DIR"
 ENV_FILE=".env.production"
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "$ENV_FILE not found -- copy .env.production.example to $ENV_FILE and fill in real production values." >&2
+  echo "$ENV_FILE not found -- copy .env.example to $ENV_FILE and fill in real production values." >&2
   exit 1
 fi
 
@@ -21,6 +21,15 @@ set +a
 
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "DATABASE_URL not set in $ENV_FILE" >&2
+  exit 1
+fi
+
+# Checked here too so the operator isn't asked to confirm a run that
+# prisma/seed.ts would refuse. Keep the minimum in sync with
+# MIN_PASSWORD_LENGTH in prisma/seeds/assistant-reader.ts.
+ASSISTANT_DB_PASSWORD="${ASSISTANT_DB_PASSWORD:-}"
+if [ "${#ASSISTANT_DB_PASSWORD}" -lt 16 ]; then
+  echo "ASSISTANT_DB_PASSWORD must be set in $ENV_FILE (at least 16 characters)" >&2
   exit 1
 fi
 

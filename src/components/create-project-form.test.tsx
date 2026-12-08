@@ -10,6 +10,10 @@ vi.mock("@/server/actions/project", () => ({
 
 const mockedCreateProject = vi.mocked(createProject);
 
+// Relative to today: the form rejects past dates, so a fixed date would make
+// the test start failing once that day passes.
+const futureDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const members = [
   { id: "user-1", name: "Alice" },
   { id: "user-2", name: "Bob" },
@@ -75,7 +79,7 @@ describe("CreateProjectForm", () => {
     // inputs -- fireEvent.change sets the value directly, which is the
     // standard approach for date inputs in RTL.
     fireEvent.change(screen.getByLabelText("Target date"), {
-      target: { value: "2026-12-01" },
+      target: { value: futureDate },
     });
     await user.selectOptions(screen.getByLabelText("Assignee"), "user-2");
     await user.selectOptions(screen.getByLabelText("Priority"), "HIGH");
@@ -86,7 +90,7 @@ describe("CreateProjectForm", () => {
       name: "Website Redesign",
       summary: "A short summary",
       description: "A longer description",
-      targetDate: "2026-12-01",
+      targetDate: futureDate,
       assignedToId: "user-2",
       priority: "HIGH",
       status: "IN_PROGRESS",

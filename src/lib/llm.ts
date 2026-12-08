@@ -114,9 +114,16 @@ export type GenerateSqlResult = z.infer<typeof sqlResponseSchema>;
 // Returns { sql } or { error } (the model declining, e.g. a request to change
 // data). The SQL is untrusted -- the caller must still enforce read-only,
 // org scoping and limits when running it. Throws on API failures or a reply
-// that isn't the agreed JSON, like lib/email.tsx: the Server Action calling
-// this turns those into the UI-facing { error } shape.
-export async function generateSQL(question: string): Promise<GenerateSqlResult> {
+// that isn't the agreed JSON, like lib/email.tsx: the caller turns those into
+// the UI-facing { error } shape.
+//
+// `signal` cancels the call when the user stops or leaves. Per the SDK, that
+// only stops our side waiting: Gemini still finishes and bills the request.
+// What saves tokens is the caller not starting the next step.
+export async function generateSQL(
+  question: string,
+  signal?: AbortSignal,
+): Promise<GenerateSqlResult> {
   const response = await ai.models.generateContent({
     model,
     // The question goes in contents, never spliced into the system prompt,
@@ -128,6 +135,7 @@ export async function generateSQL(question: string): Promise<GenerateSqlResult> 
       responseJsonSchema: SQL_RESPONSE_JSON_SCHEMA,
       // Same question should give the same query; creativity only hurts here.
       temperature: 0,
+      abortSignal: signal,
     },
   });
 
@@ -172,10 +180,14 @@ Rules:
 type ResultRow = Record<string, unknown>;
 
 // Turns the rows from runReadOnlyQuery into a plain-text answer. Throws on API
-// failures or an empty reply, like generateSQL -- the calling action turns
-// those into a user-facing message. Expects JSON-safe rows (runReadOnlyQuery
-// already converts BigInt/Decimal/Date).
-export async function generateAnswer(question: string, rows: ResultRow[]): Promise<string> {
+// failures or an empty reply, like generateSQL -- the caller turns those into
+// a user-facing message. Expects JSON-safe rows (runReadOnlyQuery already
+// converts BigInt/Decimal/Date). `signal` works as in generateSQL.
+export async function generateAnswer(
+  question: string,
+  rows: ResultRow[],
+  signal?: AbortSignal,
+): Promise<string> {
   // runReadOnlyQuery caps results at LLM_MAX_ROWS, so hitting the cap means
   // there may have been more.
   const truncated = rows.length >= LLM_MAX_ROWS;
@@ -193,6 +205,7 @@ export async function generateAnswer(question: string, rows: ResultRow[]): Promi
       systemInstruction: LLM_ANSWER_SYSTEM_PROMPT,
       // A little phrasing variety is fine; facts come from the rows.
       temperature: 0.2,
+      abortSignal: signal,
     },
   });
 

@@ -9,7 +9,7 @@ export default async function AgenticAssistant({ params }: PageProps<"/dashboard
 
   const membership = await requireMembership(session.userId, orgSlug);
   // 404 like the members page -- roles without assistant:use shouldn't learn
-  // the page exists. askAssistant enforces it again server-side.
+  // the page exists. /api/assistant enforces it again server-side.
   if (!hasPermission(membership, "assistant:use")) {
     notFound();
   }

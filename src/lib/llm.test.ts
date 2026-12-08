@@ -85,6 +85,20 @@ describe("generateSQL", () => {
     mockGenerateContent.mockRejectedValue(new Error("quota exceeded"));
     await expect(generateSQL("Hi")).rejects.toThrow("quota exceeded");
   });
+
+  it("passes the signal to the SDK so the call can be cancelled", async () => {
+    reply(JSON.stringify({ sql: "SELECT 1" }));
+    const controller = new AbortController();
+
+    await generateSQL("Hi", controller.signal);
+
+    expect(mockGenerateContent.mock.calls[0][0].config.abortSignal).toBe(controller.signal);
+  });
+
+  it("lets a cancelled call's error propagate", async () => {
+    mockGenerateContent.mockRejectedValue(new DOMException("aborted", "AbortError"));
+    await expect(generateSQL("Hi", AbortSignal.abort())).rejects.toThrow("aborted");
+  });
 });
 
 describe("generateAnswer", () => {
@@ -146,5 +160,19 @@ describe("generateAnswer", () => {
   it("lets API failures propagate", async () => {
     mockGenerateContent.mockRejectedValue(new Error("quota exceeded"));
     await expect(generateAnswer("Q", rows)).rejects.toThrow("quota exceeded");
+  });
+
+  it("passes the signal to the SDK so the call can be cancelled", async () => {
+    reply("Launch is in progress.");
+    const controller = new AbortController();
+
+    await generateAnswer("Q", rows, controller.signal);
+
+    expect(mockGenerateContent.mock.calls[0][0].config.abortSignal).toBe(controller.signal);
+  });
+
+  it("lets a cancelled call's error propagate", async () => {
+    mockGenerateContent.mockRejectedValue(new DOMException("aborted", "AbortError"));
+    await expect(generateAnswer("Q", rows, AbortSignal.abort())).rejects.toThrow("aborted");
   });
 });

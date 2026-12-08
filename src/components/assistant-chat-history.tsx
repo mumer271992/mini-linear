@@ -126,6 +126,11 @@ function AssistantReply({ message }: { message: ChatMessage }) {
           <span>{message.error}</span>
         </p>
       )}
+      {message.status === "stopped" && (
+        <p className={cn(bubble, "rounded-bl-sm bg-zinc-100 text-zinc-500 italic dark:bg-zinc-800 dark:text-zinc-400")}>
+          Stopped
+        </p>
+      )}
     </div>
   );
 }

@@ -46,6 +46,14 @@ describe("AssistantChatHistory", () => {
     expect(screen.getByText("Launch is overdue.")).toHaveClass("bg-zinc-100");
   });
 
+  it("shows Stopped, and no answer or spinner, for a stopped question", () => {
+    render(<AssistantChatHistory messages={[message({ status: "stopped", response: "stale" })]} />);
+
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+    expect(screen.queryByText("stale")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
+  });
+
   it("shows Thinking… with a spinner while the answer is pending", () => {
     render(<AssistantChatHistory messages={[message({ status: "pending" })]} />);
 

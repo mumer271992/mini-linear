@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { verifySession, setSessionOrganization } from "@/server/db/session";
-import { findOrganizationBySlug, requireMembership } from "@/server/db/organization";
+import { findOrganizationBySlugCached, requireMembership } from "@/server/db/organization";
 import OrganizationDashboardPage from "./page";
 
 vi.mock("@/server/db/session", () => ({
@@ -9,7 +9,7 @@ vi.mock("@/server/db/session", () => ({
   setSessionOrganization: vi.fn(),
 }));
 vi.mock("@/server/db/organization", () => ({
-  findOrganizationBySlug: vi.fn(),
+  findOrganizationBySlugCached: vi.fn(),
   requireMembership: vi.fn(),
 }));
 
@@ -30,7 +30,7 @@ vi.mock("@/components/my-tasks-list", () => ({
 
 const mockedVerifySession = vi.mocked(verifySession);
 const mockedSetSessionOrganization = vi.mocked(setSessionOrganization);
-const mockedFindOrganizationBySlug = vi.mocked(findOrganizationBySlug);
+const mockedFindOrganizationBySlug = vi.mocked(findOrganizationBySlugCached);
 const mockedRequireMembership = vi.mocked(requireMembership);
 
 describe("OrganizationDashboardPage", () => {

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { verifySession, setSessionOrganization } from "@/server/db/session";
-import { findOrganizationBySlug, requireMembership } from "@/server/db/organization";
+import { findOrganizationBySlugCached, requireMembership } from "@/server/db/organization";
 import { TaskStatusStats } from "@/components/task-status-stats";
 import { MyTasksList } from "@/components/my-tasks-list";
 
@@ -10,7 +10,8 @@ export default async function OrganizationDashboardPage({
   const session = await verifySession();
   const { orgSlug } = await params;
 
-  const organization = await findOrganizationBySlug(orgSlug);
+  // Cached: requireMembership below and the sidebar resolve the same slug.
+  const organization = await findOrganizationBySlugCached(orgSlug);
   if (!organization) {
     notFound();
   }

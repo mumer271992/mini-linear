@@ -1,11 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { prisma } from "@/server/db";
-import { findOrganizationBySlug } from "@/server/db/organization";
+import { findOrganizationBySlugCached } from "@/server/db/organization";
 import type { ProjectPriority, ProjectStatus } from "@/generated/prisma/client";
 
 async function requireOrganizationId(organizationSlug: string) {
-  const organization = await findOrganizationBySlug(organizationSlug);
+  const organization = await findOrganizationBySlugCached(organizationSlug);
   if (!organization) {
     throw new Error("Organization not found.");
   }

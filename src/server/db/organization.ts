@@ -12,6 +12,13 @@ export async function findOrganizationBySlug(slug: string) {
   });
 }
 
+// Per-request copy for page renders, where requireMembership, the project
+// lookup and member lists each resolve the same slug -- this makes that one
+// query. Server Actions keep the uncached version above for checks around
+// writes (e.g. "is this slug taken?" before creating an org), so a lookup
+// can never return a stale result after the organization changes.
+export const findOrganizationBySlugCached = cache(findOrganizationBySlug);
+
 interface CreateOrganizationData {
   name: string;
   slug: string;
@@ -59,7 +66,7 @@ export async function getOrganizationsForUser(userId: string) {
 // Server Components within one request (a layout and its nested pages) each
 // need this independently, and this dedupes them to a single query.
 export const getOrganizationMembers = cache(async (organizationSlug: string) => {
-  const organization = await findOrganizationBySlug(organizationSlug);
+  const organization = await findOrganizationBySlugCached(organizationSlug);
   if (!organization) {
     throw new Error("Organization not found.");
   }
@@ -77,7 +84,7 @@ export const getOrganizationMembers = cache(async (organizationSlug: string) => 
 // needs users) -- the members page lists memberships, so `id` is the
 // membership id: revoking access deletes the membership, not the user.
 export const getOrganizationMembersWithRoles = cache(async (organizationSlug: string) => {
-  const organization = await findOrganizationBySlug(organizationSlug);
+  const organization = await findOrganizationBySlugCached(organizationSlug);
   if (!organization) {
     throw new Error("Organization not found.");
   }
@@ -163,7 +170,7 @@ export const requireOrganization = cache(async (userId: string) => {
 // each navigation is its own request and gets a fresh cache.
 export const requireMembership = cache(
   async (userId: string, organizationSlug: string) => {
-    const organization = await findOrganizationBySlug(organizationSlug);
+    const organization = await findOrganizationBySlugCached(organizationSlug);
     if (!organization) {
       throw new Error("Organization not found.");
     }

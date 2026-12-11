@@ -65,14 +65,14 @@ export async function getOrganizationsForUser(userId: string) {
 // cache()-wrapped for the same reason as findProjectBySlug -- multiple
 // Server Components within one request (a layout and its nested pages) each
 // need this independently, and this dedupes them to a single query.
+//
+// Filters by the organization's slug inside the query (a SQL join) rather
+// than looking the org up first, to save a round trip. An unknown slug just
+// gives an empty list: callers run requireMembership first, which already
+// rejects it.
 export const getOrganizationMembers = cache(async (organizationSlug: string) => {
-  const organization = await findOrganizationBySlugCached(organizationSlug);
-  if (!organization) {
-    throw new Error("Organization not found.");
-  }
-
   const memberships = await prisma.membership.findMany({
-    where: { organizationId: organization.id },
+    where: { organization: { slug: organizationSlug } },
     include: { user: { select: { id: true, name: true } } },
     orderBy: { createdAt: "asc" },
   });
@@ -83,14 +83,10 @@ export const getOrganizationMembers = cache(async (organizationSlug: string) => 
 // Separate from getOrganizationMembers (which feeds assignee pickers and only
 // needs users) -- the members page lists memberships, so `id` is the
 // membership id: revoking access deletes the membership, not the user.
+// Same single-query lookup by slug as getOrganizationMembers.
 export const getOrganizationMembersWithRoles = cache(async (organizationSlug: string) => {
-  const organization = await findOrganizationBySlugCached(organizationSlug);
-  if (!organization) {
-    throw new Error("Organization not found.");
-  }
-
   const memberships = await prisma.membership.findMany({
-    where: { organizationId: organization.id },
+    where: { organization: { slug: organizationSlug } },
     include: {
       user: { select: { name: true } },
       role: { select: { name: true } },
@@ -168,21 +164,18 @@ export const requireOrganization = cache(async (userId: string) => {
 // something it renders, say) share one query instead of duplicating it --
 // this does NOT mean the check is skipped on subsequent navigations, since
 // each navigation is its own request and gets a fresh cache.
+//
+// One query, not "organization by slug, then membership": filtering through
+// the organization relation is a SQL join, so the slug lookup and the
+// membership check share a round trip -- and this runs on nearly every
+// request. Slugs are unique and a user has one membership per org, so at
+// most one row matches. A missing org and a non-member are the same error,
+// which also doesn't reveal whether a slug exists.
 export const requireMembership = cache(
   async (userId: string, organizationSlug: string) => {
-    const organization = await findOrganizationBySlugCached(organizationSlug);
-    if (!organization) {
-      throw new Error("Organization not found.");
-    }
-
-    const membership = await prisma.membership.findUnique({
-      where: {
-        userId_organizationId: {
-          userId,
-          organizationId: organization.id,
-        },
-      },
-      include: { role: true },
+    const membership = await prisma.membership.findFirst({
+      where: { userId, organization: { slug: organizationSlug } },
+      include: { role: true, organization: true },
     });
 
     if (!membership) {

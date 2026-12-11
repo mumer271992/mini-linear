@@ -53,6 +53,18 @@ describe("ProjectOverviewPage", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Website Redesign");
   });
 
+  it("starts loading members without waiting for the project", async () => {
+    // The project never resolves: members must already have been requested.
+    mockedFindProjectBySlug.mockReturnValue(new Promise(() => {}));
+    mockedGetOrganizationMembers.mockResolvedValue([]);
+
+    void ProjectOverviewPage({
+      params: Promise.resolve({ orgSlug: "acme", projectSlug: "website-redesign-abc123" }),
+    } as never);
+
+    await vi.waitFor(() => expect(mockedGetOrganizationMembers).toHaveBeenCalledWith("acme"));
+  });
+
   it("404s when the project doesn't exist", async () => {
     mockedFindProjectBySlug.mockResolvedValue(null);
     mockedGetOrganizationMembers.mockResolvedValue([]);

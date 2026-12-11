@@ -14,14 +14,16 @@ export default async function ProjectOverviewPage({
   // layout (see the layout's comment), so it guards its own reads.
   await requireMembership(session.userId, orgSlug);
 
-  // findProjectBySlug is cache()-wrapped, so on a full render this is the
-  // same result the layout already fetched -- not a second query.
-  const project = await findProjectBySlug(orgSlug, projectSlug);
+  // Independent reads, so they run together -- both still after the
+  // membership check. findProjectBySlug is cache()-wrapped, so on a full
+  // render this is the same result the layout already fetched.
+  const [project, members] = await Promise.all([
+    findProjectBySlug(orgSlug, projectSlug),
+    getOrganizationMembers(orgSlug),
+  ]);
   if (!project) {
     notFound();
   }
-
-  const members = await getOrganizationMembers(orgSlug);
 
   return (
     <div className="max-w-sm">

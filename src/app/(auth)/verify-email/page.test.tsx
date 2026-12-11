@@ -23,7 +23,7 @@ const mockedVerifySession = vi.mocked(verifySessionAllowUnverified);
 const mockedFindUserById = vi.mocked(findUserById);
 
 function session(isEmailVerified: boolean) {
-  return { sessionId: "session-1", userId: "user-1", lastOrganizationId: null, isEmailVerified };
+  return { sessionId: "session-1", userId: "user-1", lastOrganizationId: null, email: "user@example.com", isEmailVerified };
 }
 
 async function renderPage(searchParams: Record<string, string | string[]> = {}) {

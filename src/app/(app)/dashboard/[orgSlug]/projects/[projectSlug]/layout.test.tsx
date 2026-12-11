@@ -30,6 +30,7 @@ describe("ProjectDetailLayout", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({} as never);
     mockedFindProjectBySlug.mockResolvedValue(fakeProject as never);
@@ -48,6 +49,7 @@ describe("ProjectDetailLayout", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({} as never);
     mockedFindProjectBySlug.mockResolvedValue(fakeProject as never);
@@ -73,6 +75,7 @@ describe("ProjectDetailLayout", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({} as never);
     mockedFindProjectBySlug.mockResolvedValue(fakeProject as never);
@@ -100,6 +103,7 @@ describe("ProjectDetailLayout", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({} as never);
     mockedFindProjectBySlug.mockResolvedValue(null);

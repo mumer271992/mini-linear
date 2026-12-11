@@ -62,6 +62,7 @@ beforeEach(() => {
     sessionId: "session-1",
     userId: "user-1",
     lastOrganizationId: null,
+    email: "user@example.com",
   });
   mockedRequireMembership.mockResolvedValue(fakeMembership as never);
   mockedIsEmailOrganizationMember.mockResolvedValue(false);
@@ -193,6 +194,7 @@ describe("acceptInvite", () => {
       sessionId: "session-2",
       userId: "user-2",
       lastOrganizationId: null,
+      email: "user@example.com",
       isEmailVerified: false,
     });
     mockedFindInviteByToken.mockResolvedValue(pendingInvite() as never);

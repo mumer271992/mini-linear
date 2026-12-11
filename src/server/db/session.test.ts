@@ -34,7 +34,7 @@ function sessionRow(emailVerifiedAt: Date | null, overrides: Record<string, unkn
     userId: "user-1",
     lastOrganizationId: null,
     expiresAt: new Date(Date.now() + 60_000),
-    user: { emailVerifiedAt },
+    user: { email: "ada@example.com", emailVerifiedAt },
     ...overrides,
   };
 }
@@ -63,18 +63,19 @@ describe("getOptionalSession", () => {
     await expect(getOptionalSession()).resolves.toBeNull();
   });
 
-  it("loads the user's verification status in the same query", async () => {
+  it("loads the user's email and verification status in the same query", async () => {
     mockedFindUnique.mockResolvedValue(sessionRow(null) as never);
 
     await expect(getOptionalSession()).resolves.toEqual({
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "ada@example.com",
       isEmailVerified: false,
     });
     expect(mockedFindUnique).toHaveBeenCalledWith({
       where: { id: "session-1" },
-      include: { user: { select: { emailVerifiedAt: true } } },
+      include: { user: { select: { email: true, emailVerifiedAt: true } } },
     });
   });
 });
@@ -119,6 +120,7 @@ describe("verifySession", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "ada@example.com",
     });
     expect(mockedRedirect).not.toHaveBeenCalled();
   });

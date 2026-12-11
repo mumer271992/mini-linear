@@ -54,6 +54,7 @@ describe("OrganizationDashboardPage", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({
       organization: { id: "org-1", name: "Acme Studio", slug: "acme" },
@@ -79,6 +80,7 @@ describe("OrganizationDashboardPage", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockResolvedValue({
       organization: { id: "org-1", name: "Acme Studio", slug: "acme" },
@@ -97,6 +99,7 @@ describe("OrganizationDashboardPage", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockRejectedValue(new Error("You are not a member of this organization."));
 

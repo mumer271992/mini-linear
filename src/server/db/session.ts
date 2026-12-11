@@ -43,7 +43,9 @@ export const getOptionalSession = cache(async () => {
   const session = payload
     ? await prisma.session.findUnique({
         where: { id: payload.sessionId },
-        include: { user: { select: { emailVerifiedAt: true } } },
+        // email rides along on the same join so the sidebar doesn't need a
+        // separate user lookup (which would also read passwordHash).
+        include: { user: { select: { email: true, emailVerifiedAt: true } } },
       })
     : null;
 
@@ -55,6 +57,7 @@ export const getOptionalSession = cache(async () => {
     sessionId: session.id,
     userId: session.userId,
     lastOrganizationId: session.lastOrganizationId,
+    email: session.user.email,
     isEmailVerified: session.user.emailVerifiedAt !== null,
   };
 });

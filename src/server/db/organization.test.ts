@@ -41,28 +41,45 @@ beforeEach(() => {
 });
 
 describe("requireMembership", () => {
-  it("throws when the organization doesn't exist", async () => {
-    mockedFindOrganization.mockResolvedValue(null);
+  it("checks membership by user and organization slug in one query", async () => {
+    mockedFindFirstMembership.mockResolvedValue({ id: "membership-1" } as never);
 
-    await expect(requireMembership("user-1", "no-such-org")).rejects.toThrow(
-      "Organization not found.",
-    );
+    await requireMembership("user-1", "acme");
+
+    expect(mockedFindFirstMembership).toHaveBeenCalledWith({
+      where: { userId: "user-1", organization: { slug: "acme" } },
+      include: { role: true, organization: true },
+    });
+    // The slug is resolved inside that query, not by a separate lookup first.
+    expect(mockedFindOrganization).not.toHaveBeenCalled();
     expect(mockedFindMembership).not.toHaveBeenCalled();
   });
 
-  it("throws when the user has no membership in an existing organization", async () => {
-    mockedFindOrganization.mockResolvedValue({ id: "org-1" } as never);
-    mockedFindMembership.mockResolvedValue(null);
+  it("throws when the user isn't a member of the organization", async () => {
+    mockedFindFirstMembership.mockResolvedValue(null);
 
     await expect(requireMembership("user-1", "acme")).rejects.toThrow(
       "You are not a member of this organization.",
     );
   });
 
-  it("returns the membership when it exists", async () => {
-    mockedFindOrganization.mockResolvedValue({ id: "org-1" } as never);
-    const membership = { id: "membership-1", role: { permissions: ["project:create"] } };
-    mockedFindMembership.mockResolvedValue(membership as never);
+  it("throws the same error when the organization doesn't exist", async () => {
+    // Indistinguishable from a non-member, by design -- no row either way.
+    mockedFindFirstMembership.mockResolvedValue(null);
+
+    await expect(requireMembership("user-1", "no-such-org")).rejects.toThrow(
+      "You are not a member of this organization.",
+    );
+  });
+
+  it("returns the membership with its role and organization", async () => {
+    const membership = {
+      id: "membership-1",
+      organizationId: "org-1",
+      role: { permissions: [] },
+      organization: { id: "org-1", slug: "acme" },
+    };
+    mockedFindFirstMembership.mockResolvedValue(membership as never);
 
     await expect(requireMembership("user-1", "acme")).resolves.toBe(membership);
   });
@@ -92,17 +109,24 @@ describe("isOrganizationMember", () => {
 });
 
 describe("getOrganizationMembers", () => {
-  it("throws when the organization doesn't exist", async () => {
-    mockedFindOrganization.mockResolvedValue(null);
+  it("lists members by organization slug in one query, without a separate org lookup", async () => {
+    mockedFindManyMemberships.mockResolvedValue([] as never);
 
-    await expect(getOrganizationMembers("no-such-org")).rejects.toThrow(
-      "Organization not found.",
+    await getOrganizationMembers("acme");
+
+    expect(mockedFindManyMemberships).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organization: { slug: "acme" } } }),
     );
-    expect(mockedFindManyMemberships).not.toHaveBeenCalled();
+    expect(mockedFindOrganization).not.toHaveBeenCalled();
+  });
+
+  it("returns an empty list for an unknown organization", async () => {
+    mockedFindManyMemberships.mockResolvedValue([] as never);
+
+    await expect(getOrganizationMembers("no-such-org")).resolves.toEqual([]);
   });
 
   it("returns each member's user record", async () => {
-    mockedFindOrganization.mockResolvedValue({ id: "org-1" } as never);
     mockedFindManyMemberships.mockResolvedValue([
       { user: { id: "user-1", name: "Alice" } },
       { user: { id: "user-2", name: "Bob" } },
@@ -116,17 +140,13 @@ describe("getOrganizationMembers", () => {
 });
 
 describe("getOrganizationMembersWithRoles", () => {
-  it("throws when the organization doesn't exist", async () => {
-    mockedFindOrganization.mockResolvedValue(null);
+  it("returns an empty list for an unknown organization", async () => {
+    mockedFindManyMemberships.mockResolvedValue([] as never);
 
-    await expect(getOrganizationMembersWithRoles("no-such-org")).rejects.toThrow(
-      "Organization not found.",
-    );
-    expect(mockedFindManyMemberships).not.toHaveBeenCalled();
+    await expect(getOrganizationMembersWithRoles("no-such-org")).resolves.toEqual([]);
   });
 
   it("returns each membership with the user's name and role name", async () => {
-    mockedFindOrganization.mockResolvedValue({ id: "org-1" } as never);
     mockedFindManyMemberships.mockResolvedValue([
       { id: "membership-1", user: { name: "Alice" }, role: { name: "owner" } },
       { id: "membership-2", user: { name: "Bob" }, role: { name: "member" } },
@@ -137,8 +157,9 @@ describe("getOrganizationMembersWithRoles", () => {
       { id: "membership-2", name: "Bob", role: "member" },
     ]);
     expect(mockedFindManyMemberships).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: "org-1" } }),
+      expect.objectContaining({ where: { organization: { slug: "acme" } } }),
     );
+    expect(mockedFindOrganization).not.toHaveBeenCalled();
   });
 });
 

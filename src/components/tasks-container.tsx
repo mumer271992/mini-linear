@@ -1,29 +1,27 @@
 import { TaskList } from "@/components/task-list";
 import { AddTaskButton } from "@/components/add-task-button";
 import { TaskFilters } from "@/components/task-filters";
-import { getTasksForProject } from "@/server/db/task";
+import type { getTasksForProject } from "@/server/db/task";
 import type { TaskStatus } from "@/generated/prisma/client";
 
 interface TasksContainerProps {
   orgSlug: string;
   projectSlug: string;
   members: { id: string; name: string }[];
+  // Fetched by the page, alongside members, so the two reads run in parallel.
+  tasks: Awaited<ReturnType<typeof getTasksForProject>>;
   appliedStatuses: TaskStatus[];
   appliedAssigneeIds: string[];
 }
 
-export async function TasksContainer({
+export function TasksContainer({
   orgSlug,
   projectSlug,
   members,
+  tasks,
   appliedStatuses,
   appliedAssigneeIds,
 }: TasksContainerProps) {
-  const tasks = await getTasksForProject(orgSlug, projectSlug, {
-    statuses: appliedStatuses,
-    assigneeIds: appliedAssigneeIds,
-  });
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">

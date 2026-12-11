@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { verifySession, setSessionOrganization } from "@/server/db/session";
-import { findOrganizationBySlug, requireMembership } from "@/server/db/organization";
+import { requireMembership } from "@/server/db/organization";
 import { TaskStatusStats } from "@/components/task-status-stats";
 import { MyTasksList } from "@/components/my-tasks-list";
 
@@ -10,13 +10,24 @@ export default async function OrganizationDashboardPage({
   const session = await verifySession();
   const { orgSlug } = await params;
 
-  const organization = await findOrganizationBySlug(orgSlug);
-  if (!organization) {
-    notFound();
-  }
+  // The membership comes with its organization, so there's no separate
+  // lookup. An unknown slug throws here like a non-member does, reaching the
+  // root error page -- as it already did via the sidebar.
+  const { organization } = await requireMembership(session.userId, orgSlug);
 
-  await requireMembership(session.userId, orgSlug);
-  await setSessionOrganization(session.sessionId, organization.id);
+  // Remembers this org for the next visit to /dashboard -- this response
+  // doesn't need it, so it runs after the page is sent instead of delaying
+  // it. Scheduled only once membership passed: an after() callback still
+  // runs if the page later errors, so it must never be registered for a
+  // non-member. A failure here only loses the "last org" hint, so it's
+  // logged rather than thrown.
+  after(async () => {
+    try {
+      await setSessionOrganization(session.sessionId, organization.id);
+    } catch (error) {
+      console.error("Failed to remember the last organization:", error);
+    }
+  });
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-4">

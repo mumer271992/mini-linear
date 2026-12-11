@@ -2,6 +2,10 @@ generator client {
   provider   = "prisma-client"
   output     = "../src/generated/prisma"
   engineType = "client"
+  // Loads include/select relations with one SQL query (LATERAL JOIN) instead
+  // of one extra query per relation -- fewer round trips to Supabase. Any
+  // query can opt out with relationLoadStrategy: "query".
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

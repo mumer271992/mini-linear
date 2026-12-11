@@ -1,15 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { after } from "next/server";
 import { verifySession, setSessionOrganization } from "@/server/db/session";
-import { findOrganizationBySlug, requireMembership } from "@/server/db/organization";
+import { requireMembership } from "@/server/db/organization";
 import OrganizationDashboardPage from "./page";
 
 vi.mock("@/server/db/session", () => ({
   verifySession: vi.fn(),
   setSessionOrganization: vi.fn(),
 }));
+// after() needs a real request scope; the mock keeps the callback so a test
+// can run it, the way Next.js would once the response is sent.
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/server/db/organization", () => ({
-  findOrganizationBySlug: vi.fn(),
   requireMembership: vi.fn(),
 }));
 
@@ -30,8 +33,20 @@ vi.mock("@/components/my-tasks-list", () => ({
 
 const mockedVerifySession = vi.mocked(verifySession);
 const mockedSetSessionOrganization = vi.mocked(setSessionOrganization);
-const mockedFindOrganizationBySlug = vi.mocked(findOrganizationBySlug);
 const mockedRequireMembership = vi.mocked(requireMembership);
+const mockedAfter = vi.mocked(after);
+
+// Runs what the page scheduled with after(), as Next.js does after the
+// response.
+async function runAfterCallbacks() {
+  for (const [callback] of mockedAfter.mock.calls) {
+    await (callback as () => Promise<void>)();
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("OrganizationDashboardPage", () => {
   it("renders the welcome heading and the task status stats", async () => {
@@ -40,12 +55,9 @@ describe("OrganizationDashboardPage", () => {
       userId: "user-1",
       lastOrganizationId: null,
     });
-    mockedFindOrganizationBySlug.mockResolvedValue({
-      id: "org-1",
-      name: "Acme Studio",
-      slug: "acme",
+    mockedRequireMembership.mockResolvedValue({
+      organization: { id: "org-1", name: "Acme Studio", slug: "acme" },
     } as never);
-    mockedRequireMembership.mockResolvedValue({} as never);
 
     const page = await OrganizationDashboardPage({
       params: Promise.resolve({ orgSlug: "acme" }),
@@ -55,21 +67,47 @@ describe("OrganizationDashboardPage", () => {
     expect(screen.getByText("Welcome to Acme Studio")).toBeInTheDocument();
     expect(screen.getByText("stats for acme")).toBeInTheDocument();
     expect(screen.getByText("my tasks for user-1 in acme")).toBeInTheDocument();
+    // Not before the page is sent -- only once the after() work runs.
+    expect(mockedSetSessionOrganization).not.toHaveBeenCalled();
+    await runAfterCallbacks();
     expect(mockedSetSessionOrganization).toHaveBeenCalledWith("session-1", "org-1");
   });
 
-  it("404s when the organization doesn't exist", async () => {
+  it("logs, rather than throws, when remembering the org fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockedVerifySession.mockResolvedValue({
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
     });
-    mockedFindOrganizationBySlug.mockResolvedValue(null);
+    mockedRequireMembership.mockResolvedValue({
+      organization: { id: "org-1", name: "Acme Studio", slug: "acme" },
+    } as never);
+    mockedSetSessionOrganization.mockRejectedValue(new Error("db down"));
+
+    await OrganizationDashboardPage({ params: Promise.resolve({ orgSlug: "acme" }) } as never);
+
+    await expect(runAfterCallbacks()).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("checks membership and remembers nothing for an unknown org or a non-member", async () => {
+    mockedVerifySession.mockResolvedValue({
+      sessionId: "session-1",
+      userId: "user-1",
+      lastOrganizationId: null,
+    });
+    mockedRequireMembership.mockRejectedValue(new Error("You are not a member of this organization."));
 
     await expect(
       OrganizationDashboardPage({
         params: Promise.resolve({ orgSlug: "no-such-org" }),
       } as never),
-    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    ).rejects.toThrow("not a member of this organization");
+    expect(mockedRequireMembership).toHaveBeenCalledWith("user-1", "no-such-org");
+    // after() still runs when a page errors, so it must not be scheduled.
+    expect(mockedAfter).not.toHaveBeenCalled();
+    expect(mockedSetSessionOrganization).not.toHaveBeenCalled();
   });
 });

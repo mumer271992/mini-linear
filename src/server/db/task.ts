@@ -1,7 +1,6 @@
 import "server-only";
 import { prisma } from "@/server/db";
 import { findProjectBySlug } from "@/server/db/project";
-import { findOrganizationBySlug } from "@/server/db/organization";
 import { UNASSIGNED_FILTER_VALUE } from "@/lib/task";
 import type { Prisma, TaskStatus } from "@/generated/prisma/client";
 
@@ -139,18 +138,17 @@ const STATUS_STAT_KEYS: (keyof TaskStatusCounts)[] = ["TODO", "IN_PROGRESS", "DO
 // With userId given, scopes to just that user's assigned tasks instead of
 // the whole org -- backs the "My Tasks" canned-filter pill counts, which
 // need to stay accurate even while a specific status is being displayed.
+//
+// The org is matched by slug inside the query (a SQL join through the
+// project) rather than looked up first, saving a round trip. An unknown slug
+// just counts nothing: callers run requireMembership first, which rejects it.
 export async function getTaskStatusCounts(
   organizationSlug: string,
   userId?: string,
 ): Promise<TaskStatusCounts> {
-  const organization = await findOrganizationBySlug(organizationSlug);
-  if (!organization) {
-    throw new Error("Organization not found.");
-  }
-
   const where: Prisma.TaskWhereInput = {
     status: { in: STATUS_STAT_KEYS },
-    project: { organizationId: organization.id },
+    project: { organization: { slug: organizationSlug } },
   };
   if (userId) {
     where.assignedToId = userId;
@@ -175,19 +173,15 @@ export interface MyTasksFilters {
 
 // Across every project in the org, same scope as getTaskStatusCounts --
 // backs the org home page's "My tasks" list, not the per-project Tasks tab.
+// Single query by org slug, as in getTaskStatusCounts.
 export async function getTasksAssignedToUser(
   organizationSlug: string,
   userId: string,
   filters?: MyTasksFilters,
 ) {
-  const organization = await findOrganizationBySlug(organizationSlug);
-  if (!organization) {
-    throw new Error("Organization not found.");
-  }
-
   const where: Prisma.TaskWhereInput = {
     assignedToId: userId,
-    project: { organizationId: organization.id },
+    project: { organization: { slug: organizationSlug } },
   };
   if (filters?.status) {
     where.status = filters.status;

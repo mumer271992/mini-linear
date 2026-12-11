@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
 import { findProjectBySlug } from "@/server/db/project";
-import { findOrganizationBySlug } from "@/server/db/organization";
 import { getTaskStatusCounts, getTasksAssignedToUser, getTasksForProject } from "./task";
 
 vi.mock("@/server/db", () => ({
@@ -10,12 +9,10 @@ vi.mock("@/server/db", () => ({
   },
 }));
 vi.mock("@/server/db/project", () => ({ findProjectBySlug: vi.fn() }));
-vi.mock("@/server/db/organization", () => ({ findOrganizationBySlug: vi.fn() }));
 
 const mockedFindMany = vi.mocked(prisma.task.findMany);
 const mockedGroupBy = vi.mocked(prisma.task.groupBy);
 const mockedFindProjectBySlug = vi.mocked(findProjectBySlug);
-const mockedFindOrganizationBySlug = vi.mocked(findOrganizationBySlug);
 
 function lastFindManyArgs() {
   return mockedFindMany.mock.calls[0][0]!;
@@ -25,7 +22,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedFindProjectBySlug.mockResolvedValue({ id: "project-1" } as never);
   mockedFindMany.mockResolvedValue([]);
-  mockedFindOrganizationBySlug.mockResolvedValue({ id: "org-1" } as never);
   mockedGroupBy.mockResolvedValue([]);
 });
 
@@ -116,13 +112,14 @@ describe("getTasksForProject", () => {
 });
 
 describe("getTaskStatusCounts", () => {
-  it("throws when the organization doesn't exist", async () => {
-    mockedFindOrganizationBySlug.mockResolvedValue(null);
+  it("counts nothing for an unknown organization", async () => {
+    mockedGroupBy.mockResolvedValue([]);
 
-    await expect(getTaskStatusCounts("no-such-org")).rejects.toThrow(
-      "Organization not found.",
-    );
-    expect(mockedGroupBy).not.toHaveBeenCalled();
+    await expect(getTaskStatusCounts("no-such-org")).resolves.toEqual({
+      TODO: 0,
+      IN_PROGRESS: 0,
+      DONE: 0,
+    });
   });
 
   it("scopes the query to the organization's projects and the three stat statuses", async () => {
@@ -131,7 +128,7 @@ describe("getTaskStatusCounts", () => {
     const [args] = mockedGroupBy.mock.calls[0];
     expect(args.where).toEqual({
       status: { in: ["TODO", "IN_PROGRESS", "DONE"] },
-      project: { organizationId: "org-1" },
+      project: { organization: { slug: "acme" } },
     });
   });
 
@@ -171,20 +168,15 @@ describe("getTaskStatusCounts", () => {
     const [args] = mockedGroupBy.mock.calls[0];
     expect(args.where).toEqual({
       status: { in: ["TODO", "IN_PROGRESS", "DONE"] },
-      project: { organizationId: "org-1" },
+      project: { organization: { slug: "acme" } },
       assignedToId: "user-1",
     });
   });
 });
 
 describe("getTasksAssignedToUser", () => {
-  it("throws when the organization doesn't exist", async () => {
-    mockedFindOrganizationBySlug.mockResolvedValue(null);
-
-    await expect(getTasksAssignedToUser("no-such-org", "user-1")).rejects.toThrow(
-      "Organization not found.",
-    );
-    expect(mockedFindMany).not.toHaveBeenCalled();
+  it("returns no tasks for an unknown organization", async () => {
+    await expect(getTasksAssignedToUser("no-such-org", "user-1")).resolves.toEqual([]);
   });
 
   it("scopes the query to the given user across the organization's projects", async () => {
@@ -193,7 +185,7 @@ describe("getTasksAssignedToUser", () => {
     const { where } = lastFindManyArgs();
     expect(where).toEqual({
       assignedToId: "user-1",
-      project: { organizationId: "org-1" },
+      project: { organization: { slug: "acme" } },
     });
   });
 
@@ -211,7 +203,7 @@ describe("getTasksAssignedToUser", () => {
     const { where } = lastFindManyArgs();
     expect(where).toEqual({
       assignedToId: "user-1",
-      project: { organizationId: "org-1" },
+      project: { organization: { slug: "acme" } },
     });
   });
 
@@ -221,7 +213,7 @@ describe("getTasksAssignedToUser", () => {
     const { where } = lastFindManyArgs();
     expect(where).toEqual({
       assignedToId: "user-1",
-      project: { organizationId: "org-1" },
+      project: { organization: { slug: "acme" } },
       status: "DONE",
     });
   });

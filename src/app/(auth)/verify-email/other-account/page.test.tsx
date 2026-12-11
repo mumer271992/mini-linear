@@ -26,6 +26,7 @@ beforeEach(() => {
     sessionId: "session-1",
     userId: "user-2",
     lastOrganizationId: null,
+    email: "user@example.com",
     isEmailVerified: false,
   });
   mockedFindUserById.mockResolvedValue({ id: "user-2", email: "bob@example.com" } as never);

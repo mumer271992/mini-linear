@@ -313,7 +313,7 @@ describe("resendVerificationEmail", () => {
   const user = { id: "user-1", name: "A", email: "a@example.com" };
 
   function session(isEmailVerified: boolean) {
-    return { sessionId: "session-1", userId: "user-1", lastOrganizationId: null, isEmailVerified };
+    return { sessionId: "session-1", userId: "user-1", lastOrganizationId: null, email: "user@example.com", isEmailVerified };
   }
 
   beforeEach(() => {

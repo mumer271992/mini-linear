@@ -28,6 +28,7 @@ beforeEach(() => {
     sessionId: "session-1",
     userId: "user-1",
     lastOrganizationId: null,
+    email: "user@example.com",
   });
   mockedFindOrganizationBySlug.mockResolvedValue(null);
 });

@@ -67,6 +67,7 @@ describe("POST /api/assistant", () => {
       sessionId: "session-1",
       userId: "user-1",
       lastOrganizationId: null,
+      email: "user@example.com",
     });
     mockedRequireMembership.mockReset().mockResolvedValue(MEMBERSHIP as never);
     mockedRequirePermission.mockReset();

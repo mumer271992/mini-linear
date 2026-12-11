@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { verifySession } from "@/server/db/session";
 import { hasPermission, requireMembership, requireOrganization } from "@/server/db/organization";
-import { findUserById } from "@/server/db/user";
 import { OrganizationSwitcher } from "@/components/organization-switcher";
 
 interface SidebarProps {
@@ -10,9 +9,8 @@ interface SidebarProps {
 
 export async function Sidebar({ orgSlug }: SidebarProps) {
   const session = await verifySession();
-  const [organizations, user, membership] = await Promise.all([
+  const [organizations, membership] = await Promise.all([
     requireOrganization(session.userId),
-    findUserById(session.userId),
     requireMembership(session.userId, orgSlug),
   ]);
   const currentOrganization = organizations.find(
@@ -60,7 +58,7 @@ export async function Sidebar({ orgSlug }: SidebarProps) {
         )}
       </nav>
 
-      {currentOrganization && user && (
+      {currentOrganization && (
         <OrganizationSwitcher
           organizations={organizations.map((organization) => ({
             id: organization.id,
@@ -68,9 +66,7 @@ export async function Sidebar({ orgSlug }: SidebarProps) {
             slug: organization.slug,
           }))}
           currentOrganizationId={currentOrganization.id}
-          // Only the email -- the full user row includes passwordHash, which
-          // must never be serialized into a Client Component's props.
-          userEmail={user.email}
+          userEmail={session.email}
         />
       )}
     </aside>
